@@ -23,6 +23,7 @@ class Results:
     arrondissements_robust: pd.DataFrame
     poles: pd.DataFrame
     poles_robust: pd.DataFrame
+    poles_sensitivity: pd.DataFrame
     leads: pd.DataFrame
 
 
@@ -31,6 +32,8 @@ def compute() -> Results:
     clean, log = cleaning.clean(raw)
     g = geo.run(clean)
     g.attrs.update(clean.attrs)
+    log.add("Positions Google par défaut ignorées (plusieurs restaurants sur le même point)",
+            int(g["is_default_position"].sum()))
     log.add("dont : avec une note Google", int(g["is_rated"].sum()))
     log.add("dont : localisés sur la carte (Plus Code)", int(g["is_geocoded"].sum()))
     log.add(f"dont : note solide (≥ {config.RELIABLE_REVIEWS} avis)",
@@ -42,10 +45,11 @@ def compute() -> Results:
 
     g_arr = g[g["arrondissement"].notna()]
     arr = opportunity.score_groups(g_arr, "arrondissement", config.MIN_ZONE_SIZE)
-    arr_robust = opportunity.robustness(g_arr, "arrondissement", arr.index.tolist(), top_k=1)
+    arr_robust = opportunity.district_robustness(g_arr, geo.load_quartiers(), arr.index.tolist())
 
     g_pole = g[g["pole_id"] >= 0]
     poles = opportunity.score_groups(g_pole, "pole", config.MIN_ZONE_SIZE)
+    poles["etendue_m"] = geo.pole_extent_m(g)
     poles_robust = opportunity.robustness(g_pole, "pole", poles.index.tolist())
 
     leads = opportunity.concept_zone_leads(g, concepts.join(concepts_robust)
@@ -56,7 +60,8 @@ def compute() -> Results:
         concepts_all=opportunity.group_metrics(g, "concept"),
         concepts=concepts, concepts_robust=concepts_robust,
         arrondissements=arr, arrondissements_robust=arr_robust,
-        poles=poles, poles_robust=poles_robust, leads=leads,
+        poles=poles, poles_robust=poles_robust,
+        poles_sensitivity=geo.pole_sensitivity(g), leads=leads,
     )
 
 
@@ -101,7 +106,8 @@ def make_figures(r: Results, show: bool = False) -> None:
                       "10_zones_arrondissements", publish=True),
         viz.fig_zones(r.poles, "Clients attirés par restaurant, par pôle de restauration",
                       "11_zones_poles"),
-        viz.fig_dashboard(report.dashboard_kpis(r), r.concepts, r.concepts_robust, r.arrondissements),
+        viz.fig_dashboard(report.dashboard_kpis(r), r.concepts, r.concepts_robust,
+                          r.arrondissements, r.arrondissements_robust),
     ]
     if not show:
         for fig, _ in figs:

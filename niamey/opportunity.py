@@ -97,9 +97,37 @@ def score_groups(df: pd.DataFrame, by: str, min_size: int,
     return m
 
 
+WEIGHT_CONCENTRATION = 10.0  # plus c'est grand, plus les poids simulés restent proches de la référence
+
+
+def _random_weights(rng: np.random.Generator) -> np.ndarray:
+    return rng.dirichlet(np.array([config.WEIGHTS[c] for c in CRITERIA]) * WEIGHT_CONCENTRATION)
+
+
+def _ranks(log_demand: np.ndarray, sizes: np.ndarray, notes: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    """Rang de chaque groupe pour une simulation (mêmes critères que `criteria_scores`)."""
+    lo, hi = SATISFACTION_SCALE
+    demand = _minmax(pd.Series(log_demand)).to_numpy()
+    competition = _minmax(pd.Series(-np.log(sizes))).to_numpy()
+    margin = np.nan_to_num(np.clip((hi - notes) / (hi - lo), 0, 1), nan=0.5)
+    order = np.argsort(-(weights[0] * demand + weights[1] * competition + weights[2] * margin))
+    ranks = np.empty(len(order), dtype=int)
+    ranks[order] = np.arange(1, len(order) + 1)
+    return ranks
+
+
+def _summarize_ranks(ranks: np.ndarray, groups: list[str], top_k: int) -> pd.DataFrame:
+    return pd.DataFrame({
+        "pct_top3": 100 * (ranks <= top_k).mean(axis=0),
+        "rang_median": np.median(ranks, axis=0),
+        "rang_p10": np.percentile(ranks, 10, axis=0),
+        "rang_p90": np.percentile(ranks, 90, axis=0),
+    }, index=groups)
+
+
 def robustness(df: pd.DataFrame, by: str, groups: list[str],
                n_sim: int = config.N_SIMULATIONS, seed: int = config.RANDOM_SEED,
-               weight_concentration: float = 10.0, top_k: int = 3) -> pd.DataFrame:
+               top_k: int = 3) -> pd.DataFrame:
     """Rejoue le classement `n_sim` fois avec (1) un rééchantillonnage des
     restaurants de chaque groupe et (2) des poids tirés autour des poids de
     référence. Renvoie, par groupe, la fréquence d'apparition dans le top k et
@@ -107,11 +135,8 @@ def robustness(df: pd.DataFrame, by: str, groups: list[str],
     rng = np.random.default_rng(seed)
     sub = df[df[by].isin(groups)]
     parts = {g: sub[sub[by] == g][["reviews_count", "score_bayes"]].to_numpy() for g in groups}
-    base_w = np.array([config.WEIGHTS[c] for c in CRITERIA])
-    lo, hi = SATISFACTION_SCALE
     ranks = np.zeros((n_sim, len(groups)), dtype=int)
     n = np.array([len(parts[g]) for g in groups], dtype=float)
-    comp = _minmax(pd.Series(-np.log(n))).to_numpy()
 
     for s in range(n_sim):
         demand, sat = [], []
@@ -121,39 +146,73 @@ def robustness(df: pd.DataFrame, by: str, groups: list[str],
             demand.append(np.log1p(sample[:, 0]).mean())
             notes = sample[:, 1][~np.isnan(sample[:, 1])]
             sat.append(notes.mean() if notes.size else np.nan)
-        dem = _minmax(pd.Series(demand)).to_numpy()
-        marge = np.nan_to_num(np.clip((hi - np.array(sat)) / (hi - lo), 0, 1), nan=0.5)
-        w = rng.dirichlet(base_w * weight_concentration)
-        score = w[0] * dem + w[1] * comp + w[2] * marge
-        order = np.argsort(-score)
-        ranks[s, order] = np.arange(1, len(groups) + 1)
+        ranks[s] = _ranks(np.array(demand), n, np.array(sat), _random_weights(rng))
+    return _summarize_ranks(ranks, groups, top_k)
 
-    return pd.DataFrame({
-        "pct_top3": 100 * (ranks <= top_k).mean(axis=0),
-        "rang_median": np.median(ranks, axis=0),
-        "rang_p10": np.percentile(ranks, 10, axis=0),
-        "rang_p90": np.percentile(ranks, 90, axis=0),
-    }, index=groups)
+
+def district_robustness(df: pd.DataFrame, quartiers: pd.DataFrame, groups: list[str],
+                        n_sim: int = config.N_SIMULATIONS, seed: int = config.RANDOM_SEED,
+                        center_error_m: float = config.QUARTIER_CENTER_ERROR_M,
+                        top_k: int = 1) -> pd.DataFrame:
+    """Comme `robustness`, pour les arrondissements, avec une source d'erreur de plus :
+    les centres de quartier sont approximatifs. Chaque simulation les déplace au
+    hasard, puis rattache à nouveau chaque restaurant au centre le plus proche."""
+    rng = np.random.default_rng(seed)
+    quartiers = quartiers[quartiers["arrondissement"].isin(groups)]
+    m_per_deg = np.pi * 6_371_000 / 180
+    scale = np.array([m_per_deg, m_per_deg * np.cos(np.radians(config.NIAMEY_LAT))])
+    points = df[["lat", "lng"]].to_numpy() * scale
+    centers = quartiers[["lat", "lng"]].to_numpy() * scale
+    code = pd.Categorical(quartiers["arrondissement"], categories=groups).codes
+    log_reviews = np.log1p(df["reviews_count"].to_numpy(dtype=float))
+    notes = df["score_bayes"].to_numpy(dtype=float)
+    k = len(groups)
+    ranks = np.zeros((n_sim, k), dtype=int)
+
+    for s in range(n_sim):
+        moved = centers + rng.normal(0, center_error_m, centers.shape)
+        nearest = ((points[:, None, :] - moved[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
+        pick = rng.integers(0, len(points), len(points))
+        group = code[nearest][pick]
+        rated = ~np.isnan(notes[pick])
+        size = np.maximum(np.bincount(group, minlength=k), 1)
+        n_rated = np.bincount(group[rated], minlength=k)
+        demand = np.bincount(group, weights=log_reviews[pick], minlength=k) / size
+        total = np.bincount(group[rated], weights=notes[pick][rated], minlength=k)
+        note = np.divide(total, n_rated, out=np.full(k, np.nan), where=n_rated > 0)
+        ranks[s] = _ranks(demand, size.astype(float), note, _random_weights(rng))
+    return _summarize_ranks(ranks, groups, top_k)
 
 
 def concept_zone_leads(df: pd.DataFrame, concepts: pd.DataFrame, zones: pd.DataFrame,
                        top_concepts: int = 4, max_competitors: int = 1,
                        n_leads: int = 10) -> pd.DataFrame:
     """Pistes concrètes : un concept prometteur dans un pôle prometteur où ce
-    concept est absent ou quasi absent (≤ `max_competitors`)."""
+    concept est absent ou quasi absent (≤ `max_competitors`).
+
+    Un tiers des restaurants n'a pas de position exacte : ceux dont la rue
+    désigne un pôle (`pole_probable`) comptent comme concurrents ; les autres
+    sont signalés dans `concurrents_non_localises`, car « aucun concurrent
+    repéré » ne veut pas dire « aucun concurrent »."""
     best = concepts.head(top_concepts).index.tolist()
     counts = (df[df["pole"].isin(zones.index)]
               .groupby(["pole", "concept"]).size().unstack(fill_value=0))
+    unlocated = df[~df["is_geocoded"]]
+    probable = unlocated.groupby(["pole_probable", "concept"]).size()
+    unknown = unlocated[unlocated["pole_probable"].isna()].groupby("concept").size()
     rows = []
     for c in best:
         for z in zones.index:
             n_same = int(counts.loc[z, c]) if (z in counts.index and c in counts.columns) else 0
-            if n_same > max_competitors:
+            n_probable = int(probable.get((z, c), 0))
+            if n_same + n_probable > max_competitors:
                 continue
             rows.append({
                 "concept": c,
                 "pole": z,
                 "concurrents_meme_concept": n_same,
+                "concurrents_probables": n_probable,
+                "concurrents_non_localises": int(unknown.get(c, 0)),
                 "restaurants_dans_le_pole": int(zones.loc[z, "nb_etablissements"]),
                 "avis_total_du_pole": int(zones.loc[z, "avis_total"]),
                 "score_concept": concepts.loc[c, "score_opportunite"],

@@ -12,6 +12,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patheffects import withStroke
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
 from . import config
@@ -245,12 +246,19 @@ def fig_zones(scores: pd.DataFrame, title: str, name: str, publish: bool = False
 def fig_static_map(g: pd.DataFrame, publish: bool = False):
     geo = g[g["is_geocoded"]]
     in_pole = geo["pole_id"] >= 0
+    centers = geo[in_pole].groupby("pole").agg(lat=("lat", "mean"), lng=("lng", "mean"), n=("name", "size"))
+    centers = centers.sort_values("n", ascending=False)
     fig, ax = plt.subplots(figsize=(9, 8))
     ax.scatter(geo.loc[~in_pole, "lng"], geo.loc[~in_pole, "lat"], s=14, color=GRAY, label="Restaurant isolé")
-    ax.scatter(geo.loc[in_pole, "lng"], geo.loc[in_pole, "lat"], s=18, color=BLUE, alpha=0.85,
-               edgecolor=SURFACE, linewidth=0.5, label="Restaurant dans un pôle")
-    centers = geo[in_pole].groupby("pole").agg(lat=("lat", "mean"), lng=("lng", "mean"), n=("name", "size"))
-    texts = [ax.text(r.lng, r.lat, f"{p} ({int(r.n)})", fontsize=8.5, color=INK, fontweight="bold")
+    # Les 2 grands pôles ont chacun leur couleur : on voit ainsi leur étendue réelle.
+    big = dict(zip(centers.index[:2], (BLUE, ORANGE)))
+    small = in_pole & ~geo["pole"].isin(big)
+    for mask, color, label in [(small, INK_2, "Petit pôle")] + [
+            (geo["pole"] == p, c, f"{p} ({int(centers.loc[p, 'n'])})") for p, c in big.items()]:
+        ax.scatter(geo.loc[mask, "lng"], geo.loc[mask, "lat"], s=20, color=color, alpha=0.9,
+                   edgecolor=SURFACE, linewidth=0.5, label=label)
+    texts = [ax.text(r.lng, r.lat, f"{p} ({int(r.n)})", fontsize=8.5, color=INK, fontweight="bold",
+                     path_effects=[withStroke(linewidth=3, foreground=SURFACE)])
              for p, r in centers.iterrows()]
     try:
         from adjustText import adjust_text
@@ -264,20 +272,23 @@ def fig_static_map(g: pd.DataFrame, publish: bool = False):
     _fr_axis(ax, "y")
     ax.set_title("Les pôles de restauration de Niamey", pad=24)
     _subtitle(ax, f"{len(geo)} restaurants localisés · un pôle = au moins {config.DBSCAN_MIN_SAMPLES} "
-                  f"restaurants à moins de {config.DBSCAN_EPS_M} m les uns des autres")
-    ax.legend(loc="lower right")
+                  f"restaurants reliés de proche en proche (voisins à moins de {config.DBSCAN_EPS_M} m)")
+    ax.legend(loc="lower left", fontsize=9.5)
     return fig, save(fig, "08_carte_poles", publish)
 
 
 # ── EDA : site web et notes par concept ──────────────────────────────────────
 def fig_website(df: pd.DataFrame, p_reviews: float, p_score: float, publish: bool = False):
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
-    groups = [("Avec site web", df[df["has_website"]]), ("Sans site web", df[~df["has_website"]])]
+    link, social = df["has_website"], df["is_social_link"]
+    groups = [("Site web propre", df[link & ~social]), ("Page sur un\nréseau social", df[social]),
+              ("Aucun lien", df[~link])]
     med = [g["reviews_count"].median() for _, g in groups]
-    axes[0].bar([g[0] for g in groups], med, color=[BLUE, GRAY], width=0.5)
+    axes[0].bar([f"{name}\n(n={len(g)})" for name, g in groups], med, color=[BLUE, BLUE, GRAY], width=0.5)
     for i, v in enumerate(med):
         axes[0].text(i, v + max(med) * 0.02, _fr(v), ha="center", va="bottom", color=INK_2)
     axes[0].grid(axis="x", visible=False)
+    axes[0].set_ylim(0, max(med) * 1.12)
     axes[0].set_ylabel("Nombre d'avis (médiane)")
     axes[0].set_title("Visibilité : nombre d'avis", pad=8)
     axes[0].set_xlabel(_pval_text(p_reviews))
@@ -287,12 +298,12 @@ def fig_website(df: pd.DataFrame, p_reviews: float, p_score: float, publish: boo
     for patch, c in zip(bp["boxes"], [BLUE, GRAY]):
         patch.set_facecolor(c)
         patch.set_edgecolor(c)
-    axes[1].set_xticks([1, 2], [f"Avec site web\n(n={len(data[0])})", f"Sans site web\n(n={len(data[1])})"])
+    axes[1].set_xticks([1, 2], [f"Avec un lien web\n(n={len(data[0])})", f"Sans lien\n(n={len(data[1])})"])
     axes[1].set_ylabel("Note Google")
     axes[1].set_title(f"Qualité : note (restaurants ≥ {config.RELIABLE_REVIEWS} avis)", pad=8)
     axes[1].set_xlabel(_pval_text(p_score))
     _fr_axis(axes[1], "y")
-    fig.suptitle("Avoir un site web : plus de visibilité, pas forcément une meilleure note",
+    fig.suptitle("Site web ou réseau social : plus d'avis, pas forcément une meilleure note",
                  x=0.01, ha="left", fontweight="bold", fontsize=13, y=1.03)
     fig.tight_layout()
     return fig, save(fig, "06_site_web", publish)
@@ -327,7 +338,7 @@ def _pval_text(p: float) -> str:
 
 # ── 9. Tableau de bord de synthèse ───────────────────────────────────────────
 def fig_dashboard(kpis: list[tuple[str, str]], concepts: pd.DataFrame, robust: pd.DataFrame,
-                  zones: pd.DataFrame, publish: bool = True):
+                  zones: pd.DataFrame, zones_robust: pd.DataFrame, publish: bool = True):
     fig = plt.figure(figsize=(15, 8.2))
     gs = fig.add_gridspec(2, 4, height_ratios=[0.5, 2.3], hspace=0.32, wspace=0.6,
                           top=0.86, bottom=0.07, left=0.16, right=0.97)
@@ -341,7 +352,7 @@ def fig_dashboard(kpis: list[tuple[str, str]], concepts: pd.DataFrame, robust: p
         ax.add_patch(plt.Rectangle((0, 0), 1, 1, transform=ax.transAxes, facecolor="#f0efec",
                                    edgecolor="none", zorder=0))
         long = len(value) >= 14     # un nom long passe sur deux lignes, en plus petit
-        ax.text(0.06, 0.64, textwrap.fill(value, 15) if long else value, fontsize=13 if long else 18,
+        ax.text(0.06, 0.64, textwrap.fill(value, 15, break_on_hyphens=False) if long else value, fontsize=13 if long else 18,
                 fontweight="bold", color=INK, transform=ax.transAxes, va="center", linespacing=1.15)
         ax.text(0.06, 0.2, label, fontsize=9.5, color=INK_2, transform=ax.transAxes, va="center")
 
@@ -353,10 +364,13 @@ def fig_dashboard(kpis: list[tuple[str, str]], concepts: pd.DataFrame, robust: p
     ax1.set_xlabel("En bleu : top 3 dans plus de 50 % des simulations")
 
     ax2 = fig.add_subplot(gs[1, 2:])
-    z = zones.sort_values("score_opportunite", ascending=False)
-    zc = [BLUE if i < 1 else GRAY for i in range(len(z))]
-    _hbars(ax2, [f"{n} ({int(k)} restaurants)" for n, k in zip(z.index, z["nb_etablissements"])],
+    z = zones.join(zones_robust).sort_values("score_opportunite", ascending=False)
+    winner = z["pct_top3"] >= config.CLEAR_WINNER_PCT
+    zc = [BLUE if w else GRAY for w in winner]
+    _hbars(ax2, [f"{n} ({int(k)} rest.)" for n, k in zip(z.index, z["nb_etablissements"])],
            z["score_opportunite"], zc, fmt="{:.2f}", xmax=1)
     ax2.set_title("Où ? (score d'opportunité par arrondissement)", fontsize=12)
-    ax2.set_xlabel("En bleu : l'arrondissement n°1 · position estimée d'après les adresses Google")
+    ax2.set_xlabel(f"En bleu : n°1 dans plus de {config.CLEAR_WINNER_PCT:.0f} % des simulations" if winner.any()
+                   else f"Aucun ne se détache : {z.index[0]} n'est n°1 que dans "
+                        f"{z['pct_top3'].iloc[0]:.0f} % des simulations")
     return fig, save(fig, "00_tableau_de_bord", publish)

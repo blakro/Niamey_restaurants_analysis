@@ -41,15 +41,32 @@ def _big_poles(r) -> pd.DataFrame:
     return r.poles.loc[names]
 
 
+def _where(r) -> str:
+    """Le constat « Où ? » : la phrase suit les tests, elle n'annonce un gagnant que s'il y en a un."""
+    s, big = r.stats, _big_poles(r)
+    arr = r.arrondissements.join(r.arrondissements_robust).sort_values("score_opportunite", ascending=False)
+    name, pct = arr.index[0], arr["pct_top3"].iloc[0]
+    rival = arr["pct_top3"].iloc[1:]
+    clear = pct >= config.CLEAR_WINNER_PCT
+    poles_differ = len(big) == 2 and s["p_top2_poles"] < 0.05
+    text = f"**Où ? {'Des écarts existent' if clear or poles_differ else 'Aucune zone ne se détache nettement'}.** "
+    if len(big) == 2:
+        desc = [f"**{p}** ({int(row.nb_etablissements)} restaurants étalés sur {fr(row.etendue_m / 1000)} km, "
+                f"{fr(row.avis_typique, 1)} avis typiques chacun)" for p, row in big.iterrows()]
+        text += (f"{fr(s['pct_geo_in_top2_poles'])} % des restaurants localisés se concentrent dans 2 grands pôles, "
+                 f"{' et '.join(desc)}. La différence d'avis entre les deux : {_verdict(s['p_top2_poles'])}. ")
+    text += f"Par arrondissement, **{name}** obtient le meilleur score"
+    if clear:
+        return text + f" et reste n°1 dans {fr(pct)} % des simulations."
+    return text + (f", mais ne reste n°1 que dans {fr(pct)} % des simulations (**{rival.idxmax()}** : "
+                   f"{fr(rival.max())} %) : trop peu pour trancher.")
+
+
 def findings(r) -> list[str]:
     """Les enseignements clés, en phrases courtes."""
     s = r.stats
     top = _top_concepts(r)
     worst = r.concepts.sort_values("score_opportunite").head(2)
-    arr = r.arrondissements.join(r.arrondissements_robust)
-    arr_top = arr.sort_values("score_opportunite", ascending=False).iloc[0]
-    big = _big_poles(r)
-    ratio_web = s["median_reviews_web"] / max(s["median_reviews_noweb"], 1)
     generic = r.concepts_all.loc["Restaurant généraliste", "avis_typique"]
 
     items = [
@@ -72,39 +89,38 @@ def findings(r) -> list[str]:
         "**Types de restaurant saturés** : "
         + " et ".join(f"**{name}** ({int(row.nb_etablissements)} établissements, seulement "
                       f"{fr(row.avis_typique, 1)} avis typiques chacun)" for name, row in worst.iterrows()) + ".")
-    if len(big) == 2:
-        hi, lo = big.sort_values("avis_typique", ascending=False).index
-        items.append(
-            f"**Où ?** {fr(s['pct_geo_in_top2_poles'])} % des restaurants localisés sont concentrés dans "
-            f"2 pôles. Dans le pôle **{hi}** ({int(big.loc[hi, 'nb_etablissements'])} restaurants), chaque "
-            f"restaurant attire {fr(big.loc[hi, 'avis_typique'], 1)} avis typiques, contre "
-            f"{fr(big.loc[lo, 'avis_typique'], 1)} dans le pôle **{lo}** "
-            f"({int(big.loc[lo, 'nb_etablissements'])} restaurants), soit "
-            f"{fr(big.loc[hi, 'avis_typique'] / big.loc[lo, 'avis_typique'], 1)}× moins de clients par "
-            f"restaurant dans ce dernier. Par arrondissement, **{arr_top.name}** arrive en tête "
-            f"(n°1 dans {fr(arr_top.pct_top3)} % des simulations).")
+    items.append(_where(r))
     items.append(
-        f"**Un site web va de pair avec environ {fr(ratio_web)}× plus d'avis** (médiane : "
-        f"{fr(s['median_reviews_web'], 1)} avis avec un site, {fr(s['median_reviews_noweb'], 1)} sans ; "
-        f"{_verdict(s['p_web_reviews'])}), **mais pas avec une meilleure note** "
-        f"({_verdict(s['p_web_score'])}) : c'est un levier de visibilité, pas de qualité.")
+        f"**Les restaurants qui affichent un lien web ont plus d'avis** ({_verdict(s['p_web_reviews'])}) : "
+        f"{fr(s['median_reviews_site'])} avis (médiane) pour les {fr(s['n_site'])} qui ont leur propre site, "
+        f"{fr(s['median_reviews_social'])} pour les {fr(s['n_social'])} qui renvoient vers un réseau social, "
+        f"{fr(s['median_reviews_noweb'])} pour les autres. "
+        f"**{'Aucune différence de note établie' if s['p_web_score'] >= 0.05 else 'Leur note diffère aussi'}** "
+        f"({_verdict(s['p_web_score'])}). Cela ne prouve pas qu'un site attire des clients : peut-être que les "
+        f"établissements déjà connus en ont plus souvent un.")
     return items
 
 
 def leads_lines(r, n: int = 3) -> list[str]:
     out = []
     for _, row in r.leads.head(n).iterrows():
-        comp = ("aucun établissement de ce type" if row.concurrents_meme_concept == 0
-                else f"{int(row.concurrents_meme_concept)} seul établissement de ce type")
-        out.append(f"**{row.concept}** dans le pôle **{row.pole}** : {comp} parmi "
-                   f"{int(row.restaurants_dans_le_pole)} restaurants ({fr(row.avis_total_du_pole)} avis au total).")
+        known = int(row.concurrents_meme_concept + row.concurrents_probables)
+        comp = ("aucun établissement de ce type repéré" if known == 0
+                else f"{known} seul établissement de ce type repéré")
+        line = (f"**{row.concept}** dans le pôle **{row.pole}** : {comp} parmi "
+                f"{int(row.restaurants_dans_le_pole)} restaurants ({fr(row.avis_total_du_pole)} avis au total)")
+        if row.concurrents_non_localises:
+            line += (f". À vérifier : {int(row.concurrents_non_localises)} autres établissements de ce type "
+                     f"n'ont pas de position exacte et pourraient s'y trouver")
+        out.append(line + ".")
     return out
 
 
 CAVEAT = (
     "⚠️ Les données proviennent d'une extraction Google Maps centrée sur les restaurants : les boulangeries, "
-    "bars ou cafés qui ne sont pas référencés comme restaurants y sont probablement sous-représentés, et leur "
-    "concurrence réelle est donc sous-estimée. Avant d'investir, il faut "
+    "bars ou cafés qui ne sont pas référencés comme restaurants y sont probablement sous-représentés. Leur "
+    "concurrence réelle est donc sous-estimée, et leur demande peut-être surestimée si seules les adresses les plus "
+    "connues apparaissent. Avant d'investir, il faut "
     "**compter la concurrence réelle sur le terrain** — ces résultats indiquent des pistes, pas des certitudes."
 )
 
@@ -140,12 +156,12 @@ def update_readme(r, path=config.README) -> bool:
 def dashboard_kpis(r) -> list[tuple[str, str]]:
     s = r.stats
     top = _top_concepts(r).index[0]
-    arr = r.arrondissements.sort_values("score_opportunite", ascending=False).index[0]
+    worst = r.concepts.sort_values("score_opportunite").index[0]
     return [
         ("restaurants analysés", fr(s["n_restaurants"])),
         ("ont moins de 5 avis Google", f"{fr(s['pct_lt5_reviews'])} %"),
-        ("type de restaurant n°1", top),
-        ("arrondissement n°1", arr),
+        ("type le plus prometteur", top),
+        ("type le plus saturé", worst),
     ]
 
 
@@ -169,6 +185,7 @@ def _ranking_table(scores: pd.DataFrame, robust: pd.DataFrame, top_label: str, g
         "Rang": t["rang"],
         group_label: "**" + t[name_col].astype(str) + "**",
         "Établissements": t["nb_etablissements"].astype(int),
+        **({"Étendue": t["etendue_m"].map(lambda v: f"{fr(v / 1000, 1)} km")} if "etendue_m" in t else {}),
         "Avis typiques / établissement": t["avis_typique"].map(lambda v: fr(v, 1)),
         "Note corrigée moyenne": t["note_moyenne"].map(lambda v: fr(v, 2)),
         "Demande (0-1)": t["demande"].map(lambda v: fr(v, 2)),
@@ -179,6 +196,17 @@ def _ranking_table(scores: pd.DataFrame, robust: pd.DataFrame, top_label: str, g
         "Confiance": t["confiance"],
     })
     return _table(out)
+
+
+def _to_check(r) -> pd.DataFrame:
+    """Concurrents des types prometteurs dont on ne connaît pas la position exacte."""
+    g = r.geo
+    t = g[~g["is_geocoded"] & g["concept"].isin(_top_concepts(r).index)].sort_values("reviews_count", ascending=False)
+    address = t["street"].fillna("non indiquée").where(~t["is_default_position"], "position Google par défaut")
+    return pd.DataFrame({
+        "Établissement": t["name"], "Type": t["concept"], "Adresse sur Google": address,
+        "Avis": t["reviews_count"].map(fr), "Pôle probable (d'après la rue)": t["pole_probable"].fillna("inconnu"),
+    })
 
 
 def write_results_md(r, path=config.RESULTS_MD) -> None:
@@ -199,11 +227,22 @@ def write_results_md(r, path=config.RESULTS_MD) -> None:
     if len(leads):
         leads = pd.DataFrame({
             "Type": leads["concept"], "Pôle": leads["pole"],
-            "Concurrents du même type dans le pôle": leads["concurrents_meme_concept"],
+            "Même type, repérés dans le pôle": leads["concurrents_meme_concept"] + leads["concurrents_probables"],
+            "Même type, position inconnue": leads["concurrents_non_localises"],
             "Restaurants dans le pôle": leads["restaurants_dans_le_pole"],
             "Avis dans le pôle": leads["avis_total_du_pole"].map(fr),
             "Score de la piste": leads["score_piste"].map(lambda v: fr(v, 2)),
         })
+    sens = r.poles_sensitivity
+    sensitivity = pd.DataFrame({
+        "Distance de voisinage": sens["rayon_m"].map(lambda v: f"{v} m" + (
+            " (retenue)" if v == config.DBSCAN_EPS_M else "")),
+        "Nombre de pôles": sens["nb_poles"],
+        "Restaurants dans le plus grand": sens["taille_1er"],
+        "Restaurants dans le 2e": sens["taille_2e"],
+    })
+    big = _big_poles(r)
+    contrast = " contre ".join(fr(v, 1) for v in big["avis_typique"])
 
     md = f"""# Résultats détaillés
 
@@ -240,8 +279,9 @@ def write_results_md(r, path=config.RESULTS_MD) -> None:
 | Restaurants notés 5★ dont la note repose sur 5 avis ou moins | {fr(s['n_five_star_le5'])} sur {fr(s['n_five_star'])} |
 | Lien entre nombre d'avis et note | Plus un restaurant a d'avis, moins sa note est « parfaite » (corrélation de Spearman ρ = {fr(s['spearman_rho'], 2)}, {pval(s['spearman_p'])}) |
 | Les notes diffèrent-elles selon le type de restaurant ? ({s['kruskal_groups']} types comparés) | {'Oui' if s['kruskal_p'] < 0.05 else 'Non'} (test de Kruskal-Wallis, {pval(s['kruskal_p'])}) |
-| Avis (médiane) avec / sans site web | {fr(s['median_reviews_web'], 1)} / {fr(s['median_reviews_noweb'], 1)} ({pval(s['p_web_reviews'])}) |
-| Note (médiane, ≥ {config.RELIABLE_REVIEWS} avis) avec / sans site web | {fr(s['median_score_web'], 1)} / {fr(s['median_score_noweb'], 1)} ({pval(s['p_web_score'])}) |
+| Avis (médiane) avec / sans lien web | {fr(s['median_reviews_web'], 1)} / {fr(s['median_reviews_noweb'], 1)} ({pval(s['p_web_reviews'])}) |
+| dont : site propre ({fr(s['n_site'])} fiches) / réseau social ({fr(s['n_social'])} fiches) | {fr(s['median_reviews_site'], 1)} / {fr(s['median_reviews_social'], 1)} |
+| Note (médiane, ≥ {config.RELIABLE_REVIEWS} avis) avec / sans lien web | {fr(s['median_score_web'], 1)} / {fr(s['median_score_noweb'], 1)} ({pval(s['p_web_score'])}) |
 
 **Note corrigée** : on fait comme si chaque restaurant avait déjà reçu {config.PRIOR_REVIEWS} avis « moyens »
 ({fr(s['market_mean_score'], 2)}★) avant ses vrais avis. Exemple : 5★ sur 1 avis devient
@@ -286,6 +326,9 @@ critères tirés au hasard) où le type finit dans les 3 premiers. **Au-dessus d
 ## 4. Où ?
 
 {fr(s['n_geocoded'])} restaurants ({fr(s['pct_geocoded'])} %) ont une position exploitable (Plus Code Google).
+{fr(s['n_default_position'])} autres ont un Plus Code, mais il est trompeur : plusieurs restaurants sans lien entre eux
+partagent exactement le même point, sans doute celui que Google utilise quand il ne connaît pas l'adresse. On ignore
+ces positions, qui créaient de faux regroupements.
 L'arrondissement et le quartier sont estimés en rattachant chaque restaurant au centre de quartier le plus
 proche (référentiel approximatif : `data/raw/niamey_quartiers_reference.csv`).
 
@@ -294,23 +337,30 @@ proche (référentiel approximatif : `data/raw/niamey_quartiers_reference.csv`).
 {_ranking_table(r.arrondissements, r.arrondissements_robust, "N°1 (simulations)", "Arrondissement")}
 
 *N°1 (simulations)* : part des {fr(config.N_SIMULATIONS)} simulations où l'arrondissement finit premier
-(avec seulement {len(r.arrondissements)} arrondissements, un « top 3 » ne voudrait rien dire).
+(avec seulement {len(r.arrondissements)} arrondissements, un « top 3 » ne voudrait rien dire). Ces simulations déplacent
+aussi les centres de quartier d'environ {config.QUARTIER_CENTER_ERROR_M} m au hasard, car ils sont approximatifs. En dessous de
+{fr(config.CLEAR_WINNER_PCT)} %, on considère qu'aucun arrondissement ne se détache.
 
 ![Arrondissements](docs/figures/10_zones_arrondissements.png)
 
 ### Par pôle de restauration
 
-Un **pôle** est un groupe d'au moins {config.DBSCAN_MIN_SAMPLES} restaurants situés à moins de
-{config.DBSCAN_EPS_M} m les uns des autres. On en trouve {s['n_poles']}, qui regroupent
+Un **pôle** est un groupe de restaurants reliés de proche en proche : chacun a des voisins à moins de
+{config.DBSCAN_EPS_M} m (au moins {config.DBSCAN_MIN_SAMPLES} restaurants ensemble). Comme les voisins s'enchaînent, un pôle peut
+s'étendre sur plusieurs kilomètres : voir la colonne *Étendue*. On en trouve {s['n_poles']}, qui regroupent
 {fr(s['n_in_poles'])} restaurants ; les {len(r.poles)} pôles d'au moins {config.MIN_ZONE_SIZE} restaurants sont classés
 ci-dessous.
 
 > **À lire avec prudence.** Les petits pôles arrivent en tête surtout parce qu'ils comptent peu de
 > concurrents, mais leur confiance est *faible* : leur rang change beaucoup d'une simulation à l'autre.
-> Le seul résultat vraiment solide est le contraste entre les deux grands pôles : à taille comparable,
-> l'un attire nettement plus de clients par restaurant que l'autre.
+> Entre les deux grands pôles, la différence d'avis typiques par restaurant ({contrast}) est un
+> {_verdict(s['p_top2_poles'])}.
 
 {_ranking_table(r.poles, r.poles_robust, "Top 3 (simulations)", "Pôle")}
+
+Le découpage dépend de la distance choisie, surtout pour les grands pôles :
+
+{_table(sensitivity)}
 
 ![Pôles](docs/figures/08_carte_poles.png)
 
@@ -321,6 +371,15 @@ Le *score de la piste* (0 à 1) combine le score du type (40 %), le score du pô
 fréquentation totale du pôle (30 %) : un type absent d'un pôle très fréquenté vaut plus qu'absent d'un pôle désert.
 
 {_table(leads) if len(leads) else "_Aucune piste._"}
+
+*Même type, repérés dans le pôle* : établissements localisés dans le pôle, plus ceux dont l'adresse cite une rue de ce
+pôle. *Même type, position inconnue* : établissements impossibles à placer, donc peut-être dans le pôle.
+
+### À vérifier d'abord : les concurrents sans position exacte
+
+Avant de retenir une piste, il faut savoir où se trouvent ces établissements :
+
+{_table(_to_check(r))}
 
 ## 6. Limites à garder en tête
 

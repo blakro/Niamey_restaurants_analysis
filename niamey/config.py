@@ -38,6 +38,12 @@ NON_FOOD_CATEGORIES = {
     "Vente de légumes en gros",
     "Magasin vendant du poulet",
 }
+# Fiches étiquetées « Restaurant » par erreur, reconnaissables à leur nom
+# (une annonce de mariage, une école coranique).
+NON_FOOD_NAME_PATTERN = r"\bmariage\b|\bmedere?ss?a\b"
+
+# Un lien vers un réseau social n'est pas un site web : les deux sont comptés à part.
+SOCIAL_LINK_PATTERN = r"facebook\.|instagram\.|tiktok\.|//wa\.me|whatsapp\."
 
 # ── Note « corrigée » (moyenne bayésienne) ───────────────────────────────────
 # On fait comme si chaque restaurant avait déjà reçu PRIOR_REVIEWS avis
@@ -56,13 +62,29 @@ NIAMEY_LAT, NIAMEY_LNG = 13.5137, 2.1098
 # Boîte englobante large de l'agglomération (contrôle qualité du géocodage).
 BBOX = dict(lat_min=13.30, lat_max=13.80, lng_min=1.85, lng_max=2.35)
 
+# Quand Google ne connaît pas l'adresse exacte, il place la fiche sur un point
+# « par défaut » (le centre de la ville). Un Plus Code désigne une case
+# d'environ 3 m : si au moins 4 restaurants partagent exactement la même, leur
+# position est fausse. On l'ignore, ainsi que tout point à moins de 25 m.
+DEFAULT_POSITION_MIN_SHARED = 4
+DEFAULT_POSITION_RADIUS_M = 25
+
 # DBSCAN : deux restaurants à moins de 500 m sont « voisins » ; il faut au
-# moins 4 restaurants proches pour former un pôle de restauration.
+# moins 4 restaurants proches pour former un pôle de restauration. Les voisins
+# s'enchaînent de proche en proche : un pôle peut donc s'étendre sur des km.
 DBSCAN_EPS_M = 500
 DBSCAN_MIN_SAMPLES = 4
 # Au-delà de cette distance du quartier de référence le plus proche, on
 # considère la position comme « périphérique » (référentiel moins précis).
 PERIPHERY_DIST_M = 1500
+# Les centres de quartier du référentiel sont approximatifs : les simulations
+# par arrondissement les déplacent au hasard d'environ cette distance.
+QUARTIER_CENTER_ERROR_M = 500
+# Restaurant sans position exacte, mais dont l'adresse cite une rue : on lui
+# attribue un pôle « probable » si au moins 2 restaurants localisés sont dans la
+# même rue et si au moins 75 % d'entre eux sont dans ce pôle.
+STREET_MIN_REFS = 2
+STREET_MIN_SHARE = 0.75
 
 # ── Modèle d'opportunité ─────────────────────────────────────────────────────
 # Trois questions simples, chacune notée de 0 à 1 :
@@ -79,6 +101,8 @@ MIN_ZONE_SIZE = 5
 # Simulations de robustesse (rééchantillonnage + poids aléatoires).
 N_SIMULATIONS = 2000
 RANDOM_SEED = 42
+# Un n°1 n'est annoncé comme gagnant que s'il l'emporte dans 2 simulations sur 3.
+CLEAR_WINNER_PCT = 200 / 3
 
 # Concepts exclus du classement (ce ne sont pas des « concepts » à ouvrir).
 NOT_RANKED_CONCEPTS = {"Restaurant généraliste", "Hôtel-restaurant", "Cantine & traiteur"}

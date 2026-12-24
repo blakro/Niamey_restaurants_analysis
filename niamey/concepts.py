@@ -15,6 +15,8 @@ import unicodedata
 
 import pandas as pd
 
+from . import config
+
 GENERIC = "Restaurant généraliste"
 NON_FOOD = "Hors restauration"
 
@@ -28,7 +30,7 @@ NAME_RULES: list[tuple[str, str]] = [
     ("Burger & fast-food", r"burger|fast ?food|chicken|frite|fryz|chips|\bsnack"),
     ("Grillades & méchoui", r"grill|bbq|barbecue|brochette|mechoui|dibi|choukouya|braise|roast|\bfour\b|tsire|suya|battara|charcoal|merguez|\bporc\b|poulet|boudin"),
     ("Cuisine internationale", r"liban|\bturc|turk|hunkar|sofrasi|maroc|marrakech|carthage|yemen|egypt|indien|indian|tandoor|mumbai|chinois|dragon|asia|\bnems?\b|\bthai|japon|sushi|bakso|italien|casa d luca|toulousain|mexic|byblos|aladdin"),
-    ("Cuisine africaine & locale", r"maquis|\bafri|attieke|senegal|senagal|ivoir|togo|nigerien|nigeria\b|mafe|igname|foufou|foofoo|garba|doukounou|degue|tchiombiano|damouree|djolof|teranga"),
+    ("Cuisine africaine & locale", r"maquis|\bafri|\bafro\b|att?iek|senegal|senagal|ivoir|togo|nigerien|nigeria\b|mafe|igname|foufou|foofoo|garba|doukounou|degue|tchiombiano|damouree|djolof|teranga"),
     ("Café, glacier & salon de thé", r"\bcafe|coffee|cafeteria|cafetaria|glace|glaci|juice|\bjus\b|chocolat|\btea\b"),
     ("Bar & lounge", r"lounge|\bbar\b|buvette|\bpub\b|\bchill\b"),
 ]
@@ -81,6 +83,7 @@ GOOGLE_MAP: dict[str, str] = {
     "Hôtel": "Hôtel-restaurant",
 }
 
+_NON_FOOD_NAME = re.compile(config.NON_FOOD_NAME_PATTERN)
 _COMPILED = [(concept, re.compile(pattern)) for concept, pattern in NAME_RULES]
 
 
@@ -102,6 +105,8 @@ def infer_concept(name: object, google_category: object, non_food_categories: se
 
     if cat in non_food_categories and "restau" not in norm:
         return NON_FOOD, "catégorie Google"
+    if _NON_FOOD_NAME.search(norm):
+        return NON_FOOD, "nom"
 
     for concept, pattern in _COMPILED:
         if pattern.search(norm):

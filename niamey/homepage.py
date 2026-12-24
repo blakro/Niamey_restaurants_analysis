@@ -87,8 +87,9 @@ def _steps() -> str:
                                   "partir du nom (« Pizza Club » → pizzeria)."),
         ("⭐ Corriger les notes", f"Chaque restaurant reçoit {config.PRIOR_REVIEWS} avis « moyens » fictifs : "
                                  "un 5★ obtenu avec un seul avis ne fausse plus les classements."),
-        ("🗺️ Placer sur la carte", f"Plus Codes convertis en coordonnées ; un pôle = au moins "
-                                   f"{config.DBSCAN_MIN_SAMPLES} restaurants à moins de {config.DBSCAN_EPS_M} m."),
+        ("🗺️ Placer sur la carte", f"Plus Codes convertis en coordonnées ; positions Google par défaut "
+                                   f"écartées ; un pôle = au moins {config.DBSCAN_MIN_SAMPLES} restaurants reliés "
+                                   f"de proche en proche (voisins à moins de {config.DBSCAN_EPS_M} m)."),
         ("🎯 Comparer", f"Score d'opportunité : clients par établissement ({w['demande']} %), "
                        f"peu de concurrents ({w['concurrence']} %), marge de progression ({w['marge']} %)."),
         ("✅ Vérifier", f"{report.fr(config.N_SIMULATIONS)} simulations : un résultat est jugé solide s'il reste "
@@ -102,8 +103,9 @@ def _glossary() -> str:
         ("Avis typiques", "Le nombre d'avis Google d'un établissement « ordinaire » d'un groupe. On s'en sert comme "
                           "indice de fréquentation : en général, plus un lieu a de clients, plus il reçoit d'avis."),
         ("Note corrigée", "La note Google, rendue prudente quand elle repose sur très peu d'avis."),
-        ("Pôle de restauration", f"Un groupe d'au moins {config.DBSCAN_MIN_SAMPLES} restaurants situés à moins de "
-                                 f"{config.DBSCAN_EPS_M} m les uns des autres, comme une « rue des restaurants »."),
+        ("Pôle de restauration", f"Un groupe d'au moins {config.DBSCAN_MIN_SAMPLES} restaurants reliés de proche "
+                                 f"en proche : chacun a des voisins à moins de {config.DBSCAN_EPS_M} m. Les plus grands "
+                                 "s'étendent sur plusieurs kilomètres."),
         ("Simulations", f"On refait le classement {report.fr(config.N_SIMULATIONS)} fois en modifiant légèrement les "
                         "données et les critères. Un résultat qui revient plus d'une fois sur deux est jugé solide."),
         ("Médiane", "La valeur « du milieu » : la moitié des restaurants est au-dessus, l'autre moitié en dessous."),

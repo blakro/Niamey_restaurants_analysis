@@ -1,14 +1,21 @@
 """Tests automatiques : `python -m pytest`"""
+import dataclasses
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from niamey import cleaning, config, geo, opportunity, report
+from niamey import cleaning, config, geo, opportunity, pipeline, report
 from niamey.concepts import GENERIC, NON_FOOD, infer_concept, normalize_text
 
 NF = config.NON_FOOD_CATEGORIES
+
+
+@pytest.fixture(scope="module")
+def results():
+    """Toute l'analyse sur les vraies données, calculée une seule fois."""
+    return pipeline.compute()
 
 
 # ── Concepts ─────────────────────────────────────────────────────────────────
@@ -29,6 +36,10 @@ def test_normalize_text():
     ("Amandine", "Restaurant", GENERIC),
     ("RA'SS", "Vente de légumes en gros", NON_FOOD),
     ("Restauran egyptien", "Épicerie", "Cuisine internationale"),             # le nom dit « restaurant »
+    ("Atieké rond-point Maorey", "Restaurant", "Cuisine africaine & locale"),  # un seul « t »
+    ("RESTAURANT AFRO GOURMAND", "Restaurant", "Cuisine africaine & locale"),
+    ("Mariage Fayçal et Zeinabou", "Restaurant", NON_FOOD),                   # une annonce, pas un restaurant
+    ("Mederessa Al Abrar", "Restaurant de fruits de mer", NON_FOOD),          # une école
 ])
 def test_infer_concept(name, category, expected):
     assert infer_concept(name, category, NF)[0] == expected
@@ -51,6 +62,34 @@ def test_decode_plus_code():
     assert b["lat_min"] < lat < b["lat_max"] and b["lng_min"] < lng < b["lng_max"]
     assert all(math.isnan(v) for v in geo.decode_plus_code("rue de la tapoa"))
     assert all(math.isnan(v) for v in geo.decode_plus_code(np.nan))
+
+
+def _places(streets):
+    return pd.DataFrame({"name": [f"R{i}" for i in range(len(streets))], "street": streets})
+
+
+def test_default_positions_are_ignored():
+    """4 fiches sur la même case de 3 m (et la case voisine) = position fausse ; 2 fiches = plausible."""
+    g = geo.geocode(_places(["G46G+J5R"] * 4 + ["G46G+J5F"] + ["F3X3+HQ2"] * 2 + ["G476+RX4", "rue de la tapoa"]))
+    assert g["is_default_position"].tolist() == [True] * 5 + [False] * 4
+    assert g["is_geocoded"].tolist() == [False] * 5 + [True] * 3 + [False]
+
+
+def test_street_keys():
+    assert geo.street_keys("8 Blvd Mali Bero") == geo.street_keys("Opp. Ola Station, Bd Mali Bero") == {"b mali bero"}
+    assert geo.street_keys("G4H4+8R9, Bd du Zarmaganda") == {"b zarmaganda"}
+    assert geo.street_keys("Unnamed Road") == geo.street_keys(np.nan) == set()
+
+
+def test_probable_pole_needs_agreeing_neighbours():
+    df = pd.DataFrame({
+        "street": ["Bd A", "Bd A", "Bd A", "Bd B", "Bd B", "Bd B", "Bd C", "Bd C"],
+        "pole": ["Nord", "Nord", "Position inconnue", "Nord", "Sud", "Position inconnue", "Nord", "Position inconnue"],
+        "is_geocoded": [True, True, False, True, True, False, True, False],
+    })
+    out = geo.add_probable_poles(df)["pole_probable"]
+    assert out[2] == "Nord"                       # tous les voisins de la rue sont au même endroit
+    assert out.drop(2).isna().all()               # rue à cheval sur 2 pôles, un seul repère, ou déjà localisé
 
 
 # ── Modèle d'opportunité ─────────────────────────────────────────────────────
@@ -98,10 +137,9 @@ def test_chains_ignore_generic_names(clean_df):
 
 
 def test_funnel_steps_follow_labels():
-    from niamey.pipeline import funnel_steps
     _, log = cleaning.clean(cleaning.load_raw())
     log.add("dont : exemple", 1)
-    steps = funnel_steps(log)["étape"].tolist()
+    steps = pipeline.funnel_steps(log)["étape"].tolist()
     assert steps[0].startswith("Fiches") and steps[1] == cleaning.KEPT_LABEL
     assert all(s.startswith("dont") for s in steps[2:])
 
@@ -112,6 +150,52 @@ def test_robustness_is_reproducible(clean_df):
     b = opportunity.robustness(clean_df, "concept", groups, n_sim=200)
     pd.testing.assert_frame_equal(a, b)
     assert a["pct_top3"].eq(100).all()  # 3 groupes → toujours dans le top 3
+
+
+def test_district_robustness_matches_simple_method_without_center_error(results):
+    """Sans erreur sur les centres de quartier, on doit retrouver la méthode de base."""
+    g = results.geo[results.geo["is_geocoded"]]
+    names = results.arrondissements.index.tolist()
+    base = opportunity.robustness(g, "arrondissement", names, n_sim=800, top_k=1)["pct_top3"]
+    same = opportunity.district_robustness(g, geo.load_quartiers(), names, n_sim=800, center_error_m=0)["pct_top3"]
+    assert same.sum() == pytest.approx(100)
+    assert (same - base).abs().max() < 8
+
+
+def test_real_default_positions(results):
+    """Les 17 fiches citées dans le README, et aucune position partagée par 4 restaurants ou plus."""
+    g = results.geo
+    assert g.loc[g["street"].str.contains("G46G+J5R", regex=False, na=False), "is_default_position"].sum() == 17
+    assert g[g["is_geocoded"]].groupby(["lat", "lng"]).size().max() < config.DEFAULT_POSITION_MIN_SHARED
+
+
+def test_leads_count_competitors_without_exact_position(results):
+    """Boulangerie Rayan n'a pas de position, mais sa rue est dans « Château 1 · Issa Béri » :
+    on ne doit plus y annoncer « aucune boulangerie »."""
+    rayan = results.geo.set_index("name").loc["Boulangerie Rayan"]
+    assert not rayan["is_geocoded"] and rayan["pole_probable"] == "Château 1 · Issa Béri"
+    leads = results.leads
+    assert not ((leads["concept"] == rayan["concept"]) & (leads["pole"] == rayan["pole_probable"])).any()
+    assert (leads["concurrents_meme_concept"] + leads["concurrents_probables"] <= 1).all()
+
+
+def test_social_links_are_not_websites(clean_df):
+    links = clean_df[clean_df["has_website"]].set_index("website")["is_social_link"]
+    assert links[links.index.str.contains("facebook|instagram|tiktok|wa.me")].all()
+    assert not links[links.index.str.contains("radisson|bravia|otacos|laysa")].any()
+
+
+@pytest.mark.parametrize("p, pct, winner", [(0.30, 40, False), (0.001, 40, True), (0.30, 90, True)])
+def test_where_finding_follows_the_tests(results, p, pct, winner):
+    """Le texte n'annonce une zone gagnante que si les tests le permettent."""
+    robust = results.arrondissements_robust.copy()
+    robust["pct_top3"] = (100 - pct) / (len(robust) - 1)
+    robust.loc[results.arrondissements.index[0], "pct_top3"] = pct
+    r = dataclasses.replace(results, stats={**results.stats, "p_top2_poles": p}, arrondissements_robust=robust)
+    text = next(t for t in report.findings(r) if t.startswith("**Où ?"))
+    assert ("Aucune zone ne se détache" not in text) == winner
+    assert ("trop peu pour trancher" in text) == (pct < config.CLEAR_WINNER_PCT)
+    assert ("écart net" in text) == (p < 0.05)
 
 
 # ── README ───────────────────────────────────────────────────────────────────
@@ -131,10 +215,10 @@ def test_md_inline_is_safe():
     assert "<script>" not in md_inline("<script>alert(1)</script>")
 
 
-def test_homepage_links_exist_and_numbers_match():
+def test_homepage_links_exist_and_numbers_match(results):
     import re as _re
-    from niamey import homepage, pipeline
-    r = pipeline.compute()
+    from niamey import homepage
+    r = results
     page = homepage.build(r)
     local = [u for u in _re.findall(r'(?:href|src)="([^"]+)"', page) if not u.startswith("http")]
     assert local, "aucun lien local trouvé"
@@ -147,10 +231,10 @@ def test_homepage_links_exist_and_numbers_match():
 
 
 # ── Carte ────────────────────────────────────────────────────────────────────
-def test_map_is_reproducible(tmp_path):
+def test_map_is_reproducible(tmp_path, results):
     """Deux exécutions sur les mêmes données donnent exactement le même fichier."""
-    from niamey import maps, pipeline
-    r = pipeline.compute()
+    from niamey import maps
+    r = results
     zones = pipeline.all_poles(r.geo)
     a, b = tmp_path / "a.html", tmp_path / "b.html"
     maps.build_map(r.geo, zones, path=a)

@@ -125,14 +125,16 @@ def clean(df_raw: pd.DataFrame) -> tuple[pd.DataFrame, CleaningLog]:
     # 6. Type de restaurant (concept) et exclusion des commerces non-restaurants.
     df = add_concepts(df, config.NON_FOOD_CATEGORIES)
     non_food = df["concept"] == NON_FOOD
-    log.add("Commerces hors restauration exclus (épicerie, parc, volailler...)", non_food.sum())
+    log.add("Commerces hors restauration exclus (épicerie, parc, école...)", non_food.sum())
     df = df[~non_food]
 
     # 7. Indicateurs de présence en ligne / complétude de la fiche.
     df["has_phone"] = df["phone"].notna() & (df["phone"].astype("string").str.strip() != "")
     df["has_address"] = df["street"].notna() & (df["street"].astype("string").str.strip() != "")
     df["is_plus_code"] = df["street"].astype("string").str.contains(PLUS_CODE_RE, na=False)
-    df["has_website"] = df["website"].astype("string").str.match(r"https?://\S+", na=False)
+    link = df["website"].astype("string")
+    df["has_website"] = link.str.match(r"https?://\S+", na=False)
+    df["is_social_link"] = df["has_website"] & link.str.contains(config.SOCIAL_LINK_PATTERN, case=False, na=False)
     df["is_rated"] = df["score_raw"].notna() & (df["reviews_count"] > 0)
     df["completeness_score"] = (
         df["has_phone"].astype(int) + df["has_address"].astype(int)
@@ -150,7 +152,7 @@ def clean(df_raw: pd.DataFrame) -> tuple[pd.DataFrame, CleaningLog]:
     cols = [
         "name", "concept", "concept_source", "category", "is_chain",
         "street", "city", "country_code", "has_address", "is_plus_code",
-        "phone", "has_phone", "website", "has_website",
+        "phone", "has_phone", "website", "has_website", "is_social_link",
         "score_raw", "reviews_count", "is_rated", "score_bayes",
         "reliability_tier", "completeness_score", "maps_url",
     ]

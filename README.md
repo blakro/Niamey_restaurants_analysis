@@ -22,22 +22,22 @@ leur type, leur note, leur nombre d'avis et leur position sur la carte.
 
 Un mot vous échappe (« avis typiques », « simulations », « p »…) ? Voir le [petit glossaire](#-petit-glossaire).
 
-1. **483 restaurants analysés** (sur 490 fiches Google Maps, après suppression des doublons et des commerces qui ne sont pas des restaurants).
-2. **61 % des restaurants ont moins de 5 avis** : la réputation en ligne reste très peu développée à Niamey. Seuls 127 restaurants (26 %) ont une note vraiment solide (au moins 10 avis).
+1. **481 restaurants analysés** (sur 490 fiches Google Maps, après suppression des doublons et des commerces qui ne sont pas des restaurants).
+2. **60 % des restaurants ont moins de 5 avis** : la réputation en ligne reste très peu développée à Niamey. Seuls 127 restaurants (26 %) ont une note vraiment solide (au moins 10 avis).
 3. **85 des 86 restaurants notés 5★ ont 5 avis ou moins.** C'est pourquoi on utilise une *note corrigée*, qui ne se laisse pas impressionner par 1 ou 2 avis.
 4. **Aucun type de restaurant n'est mieux noté qu'un autre** : les écarts de notes sont trop faibles pour être distingués du hasard (p = 0,35). Ce qui distingue les types de restaurant, c'est la **demande** (clients par établissement) et la **concurrence**.
-5. **Types de restaurant les plus prometteurs** : **Boulangerie & pâtisserie** (13 établissements, 17,8 avis typiques chacun, dans le top 3 de 97 % des simulations) ; **Bar & lounge** (12 établissements, 12,5 avis typiques chacun, dans le top 3 de 95 % des simulations). À comparer avec 3,7 avis typiques pour un restaurant généraliste.
-6. **Types de restaurant saturés** : **Burger & fast-food** (58 établissements, seulement 2,3 avis typiques chacun) et **Cuisine africaine & locale** (54 établissements, seulement 2,7 avis typiques chacun).
-7. **Où ?** 47 % des restaurants localisés sont concentrés dans 2 pôles. Dans le pôle **Château 1 · Issa Béri** (82 restaurants), chaque restaurant attire 6,7 avis typiques, contre 2,6 dans le pôle **Dangawo · Terminus** (71 restaurants), soit 2,5× moins de clients par restaurant dans ce dernier. Par arrondissement, **Niamey II** arrive en tête (n°1 dans 79 % des simulations).
-8. **Un site web va de pair avec environ 8× plus d'avis** (médiane : 15,5 avis avec un site, 2,0 sans ; écart net, p < 0,001), **mais pas avec une meilleure note** (écart non concluant, p = 0,11) : c'est un levier de visibilité, pas de qualité.
+5. **Types de restaurant les plus prometteurs** : **Boulangerie & pâtisserie** (13 établissements, 17,8 avis typiques chacun, dans le top 3 de 97 % des simulations) ; **Bar & lounge** (12 établissements, 12,5 avis typiques chacun, dans le top 3 de 93 % des simulations). À comparer avec 3,8 avis typiques pour un restaurant généraliste.
+6. **Types de restaurant saturés** : **Burger & fast-food** (58 établissements, seulement 2,3 avis typiques chacun) et **Cuisine africaine & locale** (56 établissements, seulement 2,6 avis typiques chacun).
+7. **Où ? Aucune zone ne se détache nettement.** 44 % des restaurants localisés se concentrent dans 2 grands pôles, **Château 1 · Issa Béri** (82 restaurants étalés sur 4 km, 6,7 avis typiques chacun) et **Dangawo · Terminus** (52 restaurants étalés sur 4 km, 3,8 avis typiques chacun). La différence d'avis entre les deux : écart non concluant, p = 0,08. Par arrondissement, **Niamey II** obtient le meilleur score, mais ne reste n°1 que dans 30 % des simulations (**Niamey V** : 56 %) : trop peu pour trancher.
+8. **Les restaurants qui affichent un lien web ont plus d'avis** (écart net, p < 0,001) : 63 avis (médiane) pour les 13 qui ont leur propre site, 7 pour les 13 qui renvoient vers un réseau social, 2 pour les autres. **Aucune différence de note établie** (écart non concluant, p = 0,11). Cela ne prouve pas qu'un site attire des clients : peut-être que les établissements déjà connus en ont plus souvent un.
 
 **Pistes concrètes (type × lieu)** — un type de restaurant prometteur, dans un pôle où il est absent ou presque :
 
-- **Boulangerie & pâtisserie** dans le pôle **Château 1 · Issa Béri** : aucun établissement de ce type parmi 82 restaurants (4 460 avis au total).
-- **Bar & lounge** dans le pôle **Château 1 · Issa Béri** : 1 seul établissement de ce type parmi 82 restaurants (4 460 avis au total).
-- **Bar & lounge** dans le pôle **Dangawo · Terminus** : aucun établissement de ce type parmi 71 restaurants (2 244 avis au total).
+- **Bar & lounge** dans le pôle **Château 1 · Issa Béri** : 1 seul établissement de ce type repéré parmi 82 restaurants (4 460 avis au total). À vérifier : 7 autres établissements de ce type n'ont pas de position exacte et pourraient s'y trouver.
+- **Boulangerie & pâtisserie** dans le pôle **Dangawo · Terminus** : 1 seul établissement de ce type repéré parmi 52 restaurants (2 221 avis au total). À vérifier : 4 autres établissements de ce type n'ont pas de position exacte et pourraient s'y trouver.
+- **Bar & lounge** dans le pôle **Dangawo · Terminus** : aucun établissement de ce type repéré parmi 52 restaurants (2 221 avis au total). À vérifier : 7 autres établissements de ce type n'ont pas de position exacte et pourraient s'y trouver.
 
-> ⚠️ Les données proviennent d'une extraction Google Maps centrée sur les restaurants : les boulangeries, bars ou cafés qui ne sont pas référencés comme restaurants y sont probablement sous-représentés, et leur concurrence réelle est donc sous-estimée. Avant d'investir, il faut **compter la concurrence réelle sur le terrain** — ces résultats indiquent des pistes, pas des certitudes.
+> ⚠️ Les données proviennent d'une extraction Google Maps centrée sur les restaurants : les boulangeries, bars ou cafés qui ne sont pas référencés comme restaurants y sont probablement sous-représentés. Leur concurrence réelle est donc sous-estimée, et leur demande peut-être surestimée si seules les adresses les plus connues apparaissent. Avant d'investir, il faut **compter la concurrence réelle sur le terrain** — ces résultats indiquent des pistes, pas des certitudes.
 
 <!-- RESULTATS:FIN -->
 
@@ -65,7 +65,7 @@ C'est la source publique la plus complète sur les restaurants de Niamey.
 Les données brutes contiennent des erreurs. On les corrige avant toute analyse :
 
 - on supprime les **doublons** (le même restaurant enregistré deux fois) ;
-- on écarte ce qui n'est **pas un restaurant** (épicerie, parc de loisirs, vendeur de légumes…) ;
+- on écarte ce qui n'est **pas un restaurant** (épicerie, parc de loisirs, école…) ;
 - on répare une ligne dont les informations avaient glissé d'une colonne.
 
 Surtout, on **devine le type de chaque restaurant**. Google range 2 établissements sur 3 dans la case
@@ -89,11 +89,18 @@ On calcule donc une **note corrigée** : on fait comme si chaque restaurant avai
 ### 4. Placer sur la carte 🗺️
 
 Beaucoup d'adresses Google sont des **Plus Codes**, une sorte d'adresse GPS courte (ex. `G476+RX4`).
-On les convertit en coordonnées, ce qui permet de placer **2 restaurants sur 3** sur la carte, puis :
+On les convertit en coordonnées, ce qui permet de placer **un peu moins de 2 restaurants sur 3** sur la carte.
 
-- de rattacher chaque restaurant à son **quartier** et à son **arrondissement** (Niamey I à V) ;
-- de repérer les **pôles de restauration** : des groupes d'au moins 4 restaurants situés à moins de
-  500 mètres les uns des autres (comme une « rue des restaurants »).
+⚠️ **Certaines positions sont trompeuses.** 17 restaurants sans lien entre eux partagent exactement le même Plus
+Code (`G46G+J5R`, une case de 3 mètres), alors que leurs adresses écrites citent des endroits différents. C'est sans
+doute le point que Google utilise quand il ne connaît pas l'adresse. On repère ces positions automatiquement et on
+les écarte : sinon, elles créent un faux quartier de restaurants.
+
+On peut ensuite :
+
+- rattacher chaque restaurant à son **quartier** et à son **arrondissement** (Niamey I à V) ;
+- repérer les **pôles de restauration** : des groupes d'au moins 4 restaurants reliés de proche en proche, chacun
+  ayant des voisins à moins de 500 mètres. Les deux plus grands s'étendent sur environ 4 km.
 
 ### 5. Comparer : le score d'opportunité 🎯
 
@@ -114,6 +121,10 @@ Certains groupes ne comptent qu'une dizaine d'établissements : le classement po
 On **rejoue donc le calcul 2 000 fois**, en changeant à chaque fois un peu les données et l'importance
 des trois questions. Si un type de restaurant reste dans le **top 3 dans plus de la moitié des cas**,
 on peut s'y fier ; sinon, son classement est fragile.
+
+Pour les arrondissements, on déplace aussi un peu les centres de quartier, qui sont approximatifs. Et avant de dire
+qu'un type de restaurant est absent d'un pôle, on cherche ceux **qui n'ont pas de position exacte** : si leur adresse
+cite une rue du pôle, on les compte comme concurrents ; sinon, on les signale comme « à vérifier ».
 
 ---
 
@@ -146,7 +157,9 @@ plus de la moitié des simulations.
 - **Tout le monde n'est pas sur Google Maps.** L'extraction est centrée sur les restaurants : les
   boulangeries, bars ou cafés qui ne sont pas référencés comme restaurants y sont probablement
   sous-représentés, et une partie des restaurants de la ville n'a pas de fiche du tout.
-- **Les quartiers sont approximatifs.** On utilise le centre de chaque quartier, pas ses limites officielles.
+- **« Où ? » reste une question ouverte.** Plus d'un restaurant sur trois n'a pas de position exacte, et les
+  quartiers sont approximatifs (on utilise leur centre, pas leurs limites officielles). Aucun arrondissement ni aucun
+  grand pôle ne ressort nettement : le choix du lieu doit se faire sur le terrain.
 - **C'est une photo à un instant donné**, sans historique des ouvertures et fermetures.
 
 **En pratique :** ces résultats indiquent des **pistes à vérifier sur le terrain** (compter les
@@ -162,7 +175,7 @@ concurrents, observer la fréquentation, parler aux habitants), pas des certitud
 | **Avis typiques** | Nombre d'avis d'un établissement « ordinaire » d'un groupe. On n'utilise pas la moyenne classique, qui serait faussée par un ou deux restaurants très célèbres. |
 | **Médiane** | La valeur « du milieu » : la moitié des restaurants est au-dessus, l'autre moitié en dessous. |
 | **Simulations** | Le classement refait 2 000 fois avec des données et des critères légèrement modifiés (voir étape 6). Un résultat qui revient plus d'une fois sur deux est jugé solide. |
-| **Pôle de restauration** | Groupe d'au moins 4 restaurants à moins de 500 m les uns des autres. |
+| **Pôle de restauration** | Groupe d'au moins 4 restaurants reliés de proche en proche : chacun a des voisins à moins de 500 m. Les plus grands s'étendent sur plusieurs kilomètres. |
 | **Plus Code** | Adresse GPS courte inventée par Google (ex. `G476+RX4`). |
 | **Score d'opportunité** | Note de 0 à 1 combinant clients, concurrence et marge de progression. |
 | **p (p-value)** | Probabilité d'observer une différence au moins aussi grande s'il n'y en avait en réalité aucune. En dessous de 0,05, on considère que la différence est réelle et pas un effet du hasard ; au-dessus, on ne peut rien conclure. |
@@ -264,13 +277,36 @@ Niamey_restaurants_analysis/
 |---|---|
 | Note corrigée | Moyenne bayésienne, a priori de 10 avis à la note moyenne du marché (sensibilité vérifiée dans le notebook 01) |
 | Type de restaurant | Règles de mots-clés sur le nom normalisé, repli sur la catégorie Google |
-| Tests | Kruskal-Wallis (notes par type), Mann-Whitney U (effet du site web), corrélation de Spearman |
+| Tests | Kruskal-Wallis (notes par type), Mann-Whitney U (lien web, écart entre les deux grands pôles), corrélation de Spearman |
 | Demande | Moyenne géométrique de (1 + nombre d'avis), robuste aux valeurs extrêmes |
-| Géographie | Décodage des Open Location Codes, distances de haversine, plus proche voisin (BallTree), DBSCAN |
+| Géographie | Décodage des Open Location Codes, détection des positions par défaut (≥ 4 fiches sur la même case de 3 m), distances de haversine, plus proche voisin (BallTree), DBSCAN |
 | Décision | Score multicritère pondéré (45/35/20) |
-| Robustesse | 2 000 simulations : bootstrap des établissements + poids tirés selon une loi de Dirichlet |
+| Robustesse | 2 000 simulations : bootstrap des établissements + poids tirés selon une loi de Dirichlet ; pour les arrondissements, centres de quartier déplacés d'environ 500 m |
+| Concurrents non localisés | Pôle probable déduit du nom de la rue (au moins 2 restaurants localisés dans la rue, dont 75 % dans le même pôle) |
 
 Stack : `Python` · `pandas` · `NumPy` · `SciPy` · `scikit-learn` · `DuckDB` · `Matplotlib` · `Folium` · `pytest`
+
+</details>
+
+<details>
+<summary><b>Dernière révision : trois conclusions corrigées</b></summary>
+
+Un contrôle des données a montré que trois affirmations publiées ne tenaient pas :
+
+| Avant | Maintenant | Pourquoi |
+|---|---|---|
+| Un grand pôle attirait 2,5× plus d'avis par restaurant que l'autre (« seul résultat vraiment solide ») | 1,8×, écart non concluant (p = 0,08) | 19 des 71 restaurants du second pôle étaient placés au point par défaut de Google |
+| Niamey II, arrondissement n°1 dans 79 % des simulations | Aucun arrondissement ne se détache | Même cause, et les simulations ignoraient que les centres de quartier sont approximatifs |
+| Aucune boulangerie dans le pôle Château 1 · Issa Béri | Piste retirée | Deux boulangeries sans position exacte (380 et 63 avis) ont une adresse dans des rues de ce pôle |
+
+Également corrigé :
+
+- **« Site web »** : la moitié des liens mènent en fait à un réseau social ; les deux cas sont maintenant séparés.
+- **Définition des pôles** : les restaurants d'un pôle ne sont pas tous à moins de 500 m les uns des autres. Leur
+  étendue réelle est désormais indiquée.
+- **Types de restaurant** : « atiéké » et « afro » sont reconnus ; une annonce de mariage et une école ont été retirées.
+
+Les types de restaurant les plus prometteurs et les plus saturés n'ont pas changé.
 
 </details>
 
@@ -284,7 +320,7 @@ Stack : `Python` · `pandas` · `NumPy` · `SciPy` · `scikit-learn` · `DuckDB`
 - **Bug corrigé dans l'analyse par zone** : les noms de zones étaient associés aux mauvais groupes de
   restaurants (confusion entre deux numérotations).
 - **Types de restaurants mieux identifiés** : on lit le nom en plus de l'étiquette Google (la part de
-  « Restaurant » sans précision passe de 65 % à 43 %). Les catégories artificielles « Autre » et
+  « Restaurant » sans précision passe de 65 % à 42 %). Les catégories artificielles « Autre » et
   « Restaurant halal » ne sont plus présentées comme des opportunités.
 - **Note corrigée plus juste** : a priori de 10 avis au lieu de la moyenne (≈ 39, tirée vers le haut par
   quelques adresses célèbres), qui écrasait toutes les notes autour de 4,1.

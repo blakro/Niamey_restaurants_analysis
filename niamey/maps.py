@@ -87,7 +87,8 @@ def popup_html(r: pd.Series) -> str:
     if r.get("has_phone"):
         lines.append(f"Tél. : {e(str(r['phone']))}")
     if r.get("has_website"):
-        lines.append(f"<a href='{e(str(r['website']))}' target='_blank' rel='noopener'>Site web</a>")
+        lines.append(f"<a href='{e(str(r['website']))}' target='_blank' rel='noopener'>"
+                     f"{'Page sur un réseau social' if r.get('is_social_link') else 'Site web'}</a>")
     if pd.notna(r.get("maps_url")):
         lines.append(f"<a href='{e(str(r['maps_url']))}' target='_blank' rel='noopener'>Voir sur Google Maps</a>")
     return ("<div style='font-family:system-ui,sans-serif;font-size:12px;min-width:210px;line-height:1.5'>"

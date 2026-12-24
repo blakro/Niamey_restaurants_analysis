@@ -18,7 +18,9 @@ def key_stats(g: pd.DataFrame, n_raw: int) -> dict:
     groups = [x["score_raw"].values for _, x in reliable.groupby("concept") if len(x) >= 5]
     kw_h, kw_p = stats.kruskal(*groups)
 
+    # Un lien vers Facebook ou Instagram n'est pas un site web : on les distingue.
     web, noweb = g[g["has_website"]], g[~g["has_website"]]
+    social, site = web[web["is_social_link"]], web[~web["is_social_link"]]
     _, p_web_reviews = stats.mannwhitneyu(web["reviews_count"], noweb["reviews_count"], alternative="two-sided")
     rw, rnw = reliable[reliable["has_website"]], reliable[~reliable["has_website"]]
     _, p_web_score = stats.mannwhitneyu(rw["score_raw"], rnw["score_raw"], alternative="two-sided")
@@ -26,6 +28,8 @@ def key_stats(g: pd.DataFrame, n_raw: int) -> dict:
     geo = g[g["is_geocoded"]]
     pole_sizes = geo[geo["pole_id"] >= 0]["pole"].value_counts()
     top2 = pole_sizes.head(2)
+    big = [geo.loc[geo["pole"] == p, "reviews_count"] for p in top2.index]
+    p_big = stats.mannwhitneyu(*big, alternative="two-sided").pvalue if len(big) == 2 else float("nan")
 
     return {
         "n_raw": n_raw,
@@ -46,6 +50,10 @@ def key_stats(g: pd.DataFrame, n_raw: int) -> dict:
         "kruskal_p": float(kw_p),
         "kruskal_groups": len(groups),
         "n_website": len(web),
+        "n_site": len(site),
+        "n_social": len(social),
+        "median_reviews_site": float(site["reviews_count"].median()),
+        "median_reviews_social": float(social["reviews_count"].median()),
         "median_reviews_web": float(web["reviews_count"].median()),
         "median_reviews_noweb": float(noweb["reviews_count"].median()),
         "p_web_reviews": float(p_web_reviews),
@@ -54,10 +62,12 @@ def key_stats(g: pd.DataFrame, n_raw: int) -> dict:
         "p_web_score": float(p_web_score),
         "n_geocoded": len(geo),
         "pct_geocoded": 100 * len(geo) / len(g),
+        "n_default_position": int(g["is_default_position"].sum()),
         "n_poles": int(pole_sizes.size),
         "n_in_poles": int(pole_sizes.sum()),
         "top2_poles": list(top2.index),
         "pct_geo_in_top2_poles": 100 * top2.sum() / max(len(geo), 1),
+        "p_top2_poles": float(p_big),
         "n_generic": int((g["concept"] == "Restaurant généraliste").sum()),
         "pct_generic_google": 100 * (g["category"] == "Restaurant").mean(),
     }

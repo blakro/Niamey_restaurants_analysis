@@ -266,6 +266,7 @@ Niamey_restaurants_analysis/
 │   ├── raw/                   ← données sources (export Google Maps, repères de quartiers)
 │   └── processed/             ← fichiers produits par l'analyse (non versionnés)
 └── docs/                      ← publié sur GitHub Pages : page d'accueil, carte, images du README
+    └── vendor/                ←   bibliothèques de la carte, avec leurs licences
 ```
 
 </details>
@@ -330,7 +331,9 @@ Les types de restaurant les plus prometteurs et les plus saturés n'ont pas chan
 - **Reproductible** : une commande pour tout régénérer, des tests automatiques, un code partagé par les
   notebooks et le script ; le notebook 04 n'écrase plus le README.
 - **Carte** : filtre par type de restaurant, fiches détaillées, fonds de carte sans clé d'API ; le fichier ne
-  change plus d'une exécution à l'autre tant que les données sont les mêmes.
+  change plus d'une exécution à l'autre tant que les données sont les mêmes. Ses bibliothèques sont hébergées
+  avec le site : elle ne reste plus blanche quand un site extérieur tombe en panne (seul le fond de carte vient
+  d'ailleurs).
 - **Site du projet** : une page d'accueil qui résume les résultats, avec la carte intégrée.
 - **Vérification automatique** sur GitHub à chaque modification (tests, analyse, notebooks, chiffres du README).
 

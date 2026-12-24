@@ -24,6 +24,21 @@ SCORE_LEVELS = [
 NO_SCORE = ("#898781", "pas encore noté")
 POLE_COLOR = "#eb6834"
 
+# Bibliothèques de la carte, hébergées avec le site (docs/vendor). Folium les charge
+# d'ordinaire depuis trois sites extérieurs, dont la branche de développement de son propre
+# dépôt : si l'un d'eux ne répondait pas, la carte restait blanche. Celles qui ne figurent pas
+# ici (Bootstrap, Font Awesome, « awesome markers ») ne servent pas à cette carte.
+LOCAL_LIBRARIES = {
+    "leaflet": "vendor/leaflet.js",
+    "leaflet_css": "vendor/leaflet.css",
+    "jquery": "vendor/jquery.min.js",
+    "markerclusterjs": "vendor/leaflet.markercluster.js",
+    "markerclustercss": "vendor/MarkerCluster.css",
+    "Control.Fullscreen.js": "vendor/Control.FullScreen.js",
+    "Control.FullScreen.css": "vendor/Control.FullScreen.css",
+    "leaflet-heat.js": "vendor/leaflet-heat.min.js",
+}
+
 # Groupes de points en gris neutre : les couleurs par défaut du plugin (vert,
 # jaune, orange) laissaient croire à une information de qualité.
 CLUSTER_ICON_JS = """
@@ -56,6 +71,14 @@ def _stable_ids():
         yield
 
 
+def _hosted_locally(element):
+    """Remplace les liens extérieurs d'un élément Folium par les fichiers de docs/vendor."""
+    for kind in ("default_js", "default_css"):
+        setattr(element, kind, [(name, LOCAL_LIBRARIES[name]) for name, _ in getattr(element, kind)
+                                if name in LOCAL_LIBRARIES])
+    return element
+
+
 def score_color(score) -> str:
     if pd.isna(score):
         return NO_SCORE[0]
@@ -78,7 +101,7 @@ def popup_html(r: pd.Series) -> str:
     raw = f"{_fmt(r['score_raw'])}★ sur {int(r['reviews_count'])} avis" if pd.notna(r["score_raw"]) else "pas de note"
     bayes = f"{_fmt(r['score_bayes'], 2)}★" if pd.notna(r["score_bayes"]) else "—"
     header = (f"<b style='font-size:14px'>{e(str(r['name']))}</b><br>"
-              f"<span style='color:#52514e'>{e(r['concept'])}</span><hr style='margin:6px 0'>")
+              f"<span style='color:#52514e'>{e(r['concept'])}</span><hr style='margin:6px 0;border:0;border-top:1px solid #d9d8d4'>")
     lines = [
         f"Note Google : {raw}",
         f"Note corrigée : <b>{bayes}</b>",
@@ -112,12 +135,12 @@ def _legend(zones: pd.DataFrame) -> str:
     zone_rows = "".join(
         f"<div style='display:flex;justify-content:space-between;gap:8px'><span>{html.escape(z)}</span>"
         f"<span style='color:#52514e'>{int(r.nb_etablissements)} · {_fmt(r.avis_typique)} avis typiques par restaurant</span></div>"
-        for z, r in zones.sort_values("nb_etablissements", ascending=False).iterrows()
+        for z, r in zones.iterrows()
     )
     # Légende repliable : ouverte sur grand écran, repliée sur téléphone (où elle
     # masquait la moitié de la carte).
     return f"""
-    <details id="legende-carte" open style="position:fixed;bottom:56px;left:12px;z-index:1000;max-width:320px;
+    <details id="legende-carte" open style="position:fixed;bottom:56px;left:12px;z-index:1000;max-width:320px;box-sizing:border-box;line-height:1.5;
          background:rgba(252,252,251,.97);padding:10px 14px;border-radius:10px;
          box-shadow:0 2px 10px rgba(0,0,0,.18);font-family:system-ui,sans-serif;font-size:12px;color:#0b0b0b">
       <summary style="cursor:pointer;font-weight:700">Légende</summary>
@@ -143,16 +166,20 @@ def build_map(g: pd.DataFrame, zones: pd.DataFrame, path=config.PORTFOLIO_MAP) -
 
 def _build_map(g: pd.DataFrame, zones: pd.DataFrame, path) -> folium.Map:
     geo = g[g["is_geocoded"]]
-    m = folium.Map(location=[config.NIAMEY_LAT, config.NIAMEY_LNG], zoom_start=13, tiles=None,
-                   control_scale=True)
-    Fullscreen().add_to(m)
+    # Grands pôles d'abord : les petits restent visibles par-dessus, et la carte ne dépend pas
+    # de l'ordre du tableau reçu (le script et le notebook 03 ne le trient pas pareil).
+    zones = zones.sort_index().sort_values("nb_etablissements", ascending=False, kind="stable")
+    m = _hosted_locally(folium.Map(location=[config.NIAMEY_LAT, config.NIAMEY_LNG], zoom_start=13,
+                                   tiles=None, control_scale=True))
+    _hosted_locally(Fullscreen()).add_to(m)
     # Fonds sans clé d'API (les fonds CartoDB en exigent désormais une).
     folium.TileLayer("OpenStreetMap", name="Fond OpenStreetMap", show=True).add_to(m)
     folium.TileLayer(xyz.Esri.WorldGrayCanvas, name="Fond gris clair (Esri)", show=False).add_to(m)
 
     # 1. Tous les restaurants, couleur = note corrigée.
     fg_all = folium.FeatureGroup(name=f"Tous les restaurants ({len(geo)})", show=True)
-    cluster = MarkerCluster(options={"disableClusteringAtZoom": 15}, icon_create_function=CLUSTER_ICON_JS)
+    cluster = _hosted_locally(MarkerCluster(options={"disableClusteringAtZoom": 15},
+                                            icon_create_function=CLUSTER_ICON_JS))
     for _, r in geo.iterrows():
         _marker(r).add_to(cluster)
     cluster.add_to(fg_all)
@@ -167,7 +194,8 @@ def _build_map(g: pd.DataFrame, zones: pd.DataFrame, path) -> folium.Map:
 
     # 3. Densité.
     fg_heat = folium.FeatureGroup(name="Densité de restaurants", show=False)
-    HeatMap(geo[["lat", "lng"]].values.tolist(), radius=20, blur=18, min_opacity=0.3).add_to(fg_heat)
+    _hosted_locally(HeatMap(geo[["lat", "lng"]].values.tolist(), radius=20, blur=18,
+                            min_opacity=0.3)).add_to(fg_heat)
     fg_heat.add_to(m)
 
     # 4. Pôles.
@@ -187,7 +215,7 @@ def _build_map(g: pd.DataFrame, zones: pd.DataFrame, path) -> folium.Map:
     fg_poles.add_to(m)
 
     title = """
-    <div style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:1000;
+    <div style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:1000;box-sizing:border-box;line-height:1.5;
          background:rgba(252,252,251,.97);padding:6px 16px;border-radius:8px;max-width:80vw;
          box-shadow:0 2px 8px rgba(0,0,0,.18);font-family:system-ui,sans-serif;font-size:13px;text-align:center">
       <b>Restaurants de Niamey</b> · cliquez sur un point pour voir sa fiche

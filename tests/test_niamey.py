@@ -1,6 +1,7 @@
 """Tests automatiques : `python -m pytest`"""
 import dataclasses
 import math
+import re
 
 import numpy as np
 import pandas as pd
@@ -238,5 +239,16 @@ def test_map_is_reproducible(tmp_path, results):
     zones = pipeline.all_poles(r.geo)
     a, b = tmp_path / "a.html", tmp_path / "b.html"
     maps.build_map(r.geo, zones, path=a)
-    maps.build_map(r.geo, zones, path=b)
+    maps.build_map(r.geo, zones.sample(frac=1, random_state=0), path=b)   # ordre du tableau indifférent
     assert a.read_bytes() == b.read_bytes()
+
+
+def test_map_loads_its_own_libraries(tmp_path, results):
+    """La carte ne dépend d'aucun site extérieur, sauf pour le fond de carte."""
+    from niamey import maps
+    path = tmp_path / "carte.html"
+    maps.build_map(results.geo, pipeline.all_poles(results.geo), path=path)
+    links = re.findall(r'<(?:script|link)[^>]*(?:src|href)="([^"]+)"', path.read_text(encoding="utf-8"))
+    assert sorted(links) == sorted(maps.LOCAL_LIBRARIES.values())
+    for link in links:
+        assert (config.DOCS_DIR / link).is_file(), link
